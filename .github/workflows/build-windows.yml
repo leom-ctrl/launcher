@@ -1,0 +1,53 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main", "master" ]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Ensure offline patch
+        shell: bash
+        run: ./scripts/apply-offline-patch.sh
+
+      - name: Setup Qt6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.1'
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          install-deps: true
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          cmake -S . -B build-win64 -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DLauncher_BUILD_TESTING=OFF
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build build-win64 --parallel
+
+      - name: Stage & deploy Qt runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-win64 | Out-Null
+          Get-ChildItem -Path build-win64 -Filter "*.exe" -Recurse | Copy-Item -Destination dist-win64 -Force
+          $exe = Get-ChildItem -Path dist-win64 -Filter "*launcher*.exe" | Select-Object -First 1
+          if ($exe) { windeployqt6.exe --release --no-translations $exe.FullName }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hightown-launcher-windows-x64
+          path: dist-win64/
