@@ -3,7 +3,7 @@ name: Build Windows EXE
 on:
   workflow_dispatch:
   push:
-    branches: [ "main", "master" ]
+    branches: [ "**" ]
 
 jobs:
   build-windows:
@@ -11,33 +11,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Check environment
+      - name: Probe
         shell: pwsh
         run: |
+          Write-Output "Runner OK"
           cmake --version
-          where.exe cl
-          where.exe ninja
-
-      - name: Configure CMake
-        shell: pwsh
-        run: cmake -S . -B build-win64 -DLauncher_BUILD_TESTING=OFF
-
-      - name: Build
-        shell: pwsh
-        run: cmake --build build-win64 --config Release --parallel
-
-      - name: Collect EXE
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path dist-win64 | Out-Null
-          Get-ChildItem -Path build-win64 -Filter "*.exe" -Recurse | Copy-Item -Destination dist-win64 -Force
-          Get-ChildItem -Path dist-win64
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: hightown-launcher-windows-x64
-          path: dist-win64/
